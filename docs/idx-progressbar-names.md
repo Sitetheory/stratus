@@ -10,7 +10,7 @@ All six controls have nonempty accessible names in source and minified output. E
 
 ## Release Handoff
 
-No SQL, configuration, migration, credentials, or cache operation required. After source review/merge, the package release owner must build and publish an approved new `@stratusjs/idx` patch version through the existing release process; publication is not authorized by this source PR. CMS v1.9 then updates its lockfile/pin and verifies the actual installed/minified templates before shared DEV upload. Do not edit installed node_modules or overwrite shared bundles to bypass publication.
+No SQL, configuration, migration, credentials, or cache operation required. The user explicitly authorized publishing IDX0.28.13 and updating CMS1.9 on December1. A clean `npm ci --install-links=true --ignore-scripts` and full `npm test` passed (build, regressions, lint). The exact validated tarball is retained at `~/dev/recovery/scott-loading-labels/stratusjs-idx-0.28.13.tgz` until publication/integrity verification and downstream integration. SHA512 integrity: `sha512-Gxu9RCJBIm0+7DAEdZi+ek90zuqH7HXkFPQT9eAXvwnEAeCQrbvVEg+hGqh1Sq9wB0T69pDa5zlKn1142ww7rA==`. Packed source/minified templates and compiled runtime assets verified. npm sign-in succeeded; initial publication required a separate OTP, so the owner was given the exact publish command. Verify registry integrity before CMS dependency installation. Do not edit installed node_modules or overwrite shared bundles to bypass publication.
 
 CMS companion: `docs/development/bugs/scott-site-hotfixes.md` and `docs/dev-release-requirements/v1.9-release-requirements.md` in Sitetheory PR4177. Production remains deferred until the user finishes the bug batch and approves the hotfix.
 
