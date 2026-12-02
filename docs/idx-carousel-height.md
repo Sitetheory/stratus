@@ -1,3 +1,11 @@
+<!-- markdownlint-configure-file
+{
+  "MD043": {
+    "headings": ["# IDX Carousel Height"]
+  }
+}
+-->
+
 # IDX Carousel Height
 
 Owner: 1.9 Bugs workspace. Branch `fix/idx-carousel-height`, target `master`.
