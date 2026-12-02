@@ -9,7 +9,7 @@ import './list.component.less'
 import './list.carousel.component.less'
 
 // Runtime
-import {clone, cloneDeep, compact, extend, forEach, get, isArray, isEmpty, isEqual, isNil, isNumber, isString, union} from 'lodash'
+import {clone, cloneDeep, compact, extend, forEach, get, isArray, isEmpty, isEqual, isNil, isNumber, isPlainObject, isString, union} from 'lodash'
 import {Stratus} from '@stratusjs/runtime/stratus'
 import {element, material, IAnchorScrollService, IAttributes, ITimeoutService, IQService, IWindowService} from 'angular'
 import 'angular-material'
@@ -363,7 +363,9 @@ Stratus.Components.IdxPropertyList = {
             $scope.advancedSearchLinkName = $attrs.advancedSearchLinkName || 'Advanced Search'
             $scope.preferredStatus = $attrs.preferredStatus || 'Closed' // Closed is most compatible
 
-            $scope.carouselOptions = $attrs.carouselOptions && isJSON($attrs.carouselOptions) ? JSON.parse($attrs.carouselOptions) : {}
+            // JSON null is valid JSON but not a settings object (new modules may send it).
+            const carouselOptions = $attrs.carouselOptions && isJSON($attrs.carouselOptions) ? JSON.parse($attrs.carouselOptions) : {}
+            $scope.carouselOptions = isPlainObject(carouselOptions) ? carouselOptions : {}
             $scope.carouselOptions.autoplay ||= false
             $scope.carouselOptions.autoplayDelay ||= 3000
             $scope.carouselOptions.transitionEffect ||= 'fade'
@@ -400,11 +402,11 @@ Stratus.Components.IdxPropertyList = {
             if ($attrs.displayPerRowText && isString($attrs.displayPerRowText)) {
                 $scope.displayPerRowText = $attrs.displayPerRowText
                 $scope.displayPerRow = $scope.displayPerRowText === 'one' ? 1 : $scope.displayPerRowText === 'two' ? 2 :
-                    $scope.displayPerRowText === 'three' ? 3 : $scope.displayPerRowText === 'four' ? 4 : 2
+                    $scope.displayPerRowText === 'three' ? 3 : $scope.displayPerRowText === 'four' ? 4 : $scope.displayPerRowText === 'five' ? 5 : 2
             } else if ($attrs.displayPerRow && (isString($attrs.displayPerRow) || isNumber($attrs.displayPerRow))) {
                 $scope.displayPerRow = isString($attrs.displayPerRow) ? parseInt($attrs.displayPerRow, 10) : $attrs.displayPerRow
                 $scope.displayPerRowText = $scope.displayPerRow === 1 ? 'one' : $scope.displayPerRow === 2 ? 'two' :
-                    $scope.displayPerRow === 3 ? 'three' : $scope.displayPerRow === 4 ? 'four' : 'two'
+                    $scope.displayPerRow === 3 ? 'three' : $scope.displayPerRow === 4 ? 'four' : $scope.displayPerRow === 5 ? 'five' : 'two'
             }
 
             $scope.displayOrderOptions = $attrs.displayOrderOptions && isJSON($attrs.displayOrderOptions) ?
