@@ -22,3 +22,13 @@ and verify the published immutable package in both root/public manifests and loc
 No production deployment or operational cache changes authorized. DEV evidence and
 scoped before-images belong to the CMS ledger/private receipt; remove rebuildable
 staging after delivery and retain rollback files through full-release acceptance.
+
+DEV acceptance passed on site430 /property/San-Francisco: while its IDX stylesheet
+response was held, the actual Chrome root had styled=false, ng-hide and computed
+display:none. Releasing it produced styled=true/display:block. More Filters and
+Less Filters opened/closed normally, with no captured console errors. Browser
+interception/blocking was cleared afterward. All53 deployed IDX source files and
+all15 replaced files matched upstream/the published0.28.15 package before upload;
+all15 overlay hashes verified afterward. No conflicting shared DEV work replaced.
+Full npm test/build/lint and four normal/minified template gate checks passed.
+Stratus PR914 targets master; CMS1.9 companion remains draft until publication.
