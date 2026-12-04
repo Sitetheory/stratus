@@ -1149,6 +1149,9 @@ Stratus.Internals.LoadImage = (obj: {el?: any, spy?: any, size?: any, ignoreSpy?
     // we are able to.  We need to slowly phase out the previous jQuery logic
     // for something more Stable and lightweight.
     const nativeEl: any = head(el)
+    if (nativeEl.getAttribute('data-stratus-src') === 'false' || nativeEl.getAttribute('stratus-src') === 'false') {
+        return
+    }
     const now = Date.now()
     const lastCheck = Number(hydrate(el.attr('data-stratus-src-last-check')) || 0)
     if (lastCheck && now - lastCheck < 200) {
@@ -1464,7 +1467,7 @@ Stratus.Internals.LoadImage = (obj: {el?: any, spy?: any, size?: any, ignoreSpy?
 
         if (type !== 'img' && !isExplicitStratusSrc()) {
             const backgroundSrc = getBackgroundImageSrc(el.css('background-image'))
-            if (backgroundSrc && backgroundSrc !== src) {
+            if (backgroundSrc && backgroundSrc !== src && nativeEl.__stratusSrcFallbackReplacement !== src) {
                 const currentDataSize = hydrate(el.attr('data-size')) || null
                 const currentSizedSrc = currentDataSize ? getSizedImageSrc(src, currentDataSize) : null
                 if (normalizeImageSrc(backgroundSrc) !== normalizeImageSrc(currentSizedSrc)) {
@@ -1756,6 +1759,7 @@ Stratus.Internals.LoadImage = (obj: {el?: any, spy?: any, size?: any, ignoreSpy?
         }
 
         const srcOriginProtocol: string = srcOrigin.startsWith('//') ? window.location.protocol + srcOrigin : srcOrigin
+        const isCurrentSource = () => normalizeImageSrc(normalizeLazyImageSrc(hydrate(el.attr('data-src'))) || normalizeLazyImageSrc(el.attr('data-src')) || srcOrigin) === normalizeImageSrc(srcOrigin)
         const renderedSrc = type === 'img' ? el.attr('src') : getBackgroundImageSrc(el.css('background-image'))
         const renderedOriginLoaded = normalizeImageSrc(renderedSrc) === normalizeImageSrc(srcOriginProtocol)
         const setImageFetchPriority = (image: any, priority: 'high'|'low'|'auto') => {
@@ -1767,6 +1771,9 @@ Stratus.Internals.LoadImage = (obj: {el?: any, spy?: any, size?: any, ignoreSpy?
             }
         }
         const markImageLoaded = () => {
+            if (!isCurrentSource()) {
+                return
+            }
             if (type === 'img' && isTransparentImageSrc(el.attr('src'))) {
                 return
             }
@@ -1774,6 +1781,7 @@ Stratus.Internals.LoadImage = (obj: {el?: any, spy?: any, size?: any, ignoreSpy?
             el.attr('data-loading', dehydrate(false))
             el.removeAttr('data-stratus-src-pending-src')
             el.attr('data-stratus-src-loaded-signature', dehydrate(getCurrentLoadSignature()))
+            nativeEl.__stratusSrcFallbackReplacement = null
             obj.nextCheckAt = Number.MAX_SAFE_INTEGER
         }
 
@@ -1806,12 +1814,18 @@ Stratus.Internals.LoadImage = (obj: {el?: any, spy?: any, size?: any, ignoreSpy?
             setImageFetchPriority(loadEl, 'low')
             loadEl.attr('src', srcOriginProtocol)
             loadEl.on('load', () => {
+                if (!isCurrentSource()) {
+                    return
+                }
                 // If the image wasn't set in the background yet, set it now
                 el.css('background-image', 'url(' + srcOriginProtocol + ')')
                 el.addClass('loaded').removeClass('loading')
                 jQuery(this).remove() // prevent memory leaks
             })
             loadEl.on('error', () => {
+                if (!isCurrentSource()) {
+                    return
+                }
                 // This is the smallest size, so there is nothing to fallback to. Let's hope a bigger size below fixes the image
                 el.attr('data-loading', dehydrate(false))
                 if (cookie('env')) {
@@ -1850,11 +1864,17 @@ Stratus.Internals.LoadImage = (obj: {el?: any, spy?: any, size?: any, ignoreSpy?
             setImageFetchPriority(preFetchEl, obj.passive ? 'low' : 'high')
             el.attr('data-stratus-src-pending-src', dehydrate(srcProtocol))
             preFetchEl.on('load', () => {
+                if (!isCurrentSource()) {
+                    return
+                }
                 el.attr('src', srcProtocol)
                 markImageLoaded()
                 jQuery(this).remove() // prevent memory leaks
             })
             preFetchEl.on('error', () => {
+                if (!isCurrentSource()) {
+                    return
+                }
                 el.attr('data-loading', dehydrate(false))
                 el.removeAttr('data-stratus-src-pending-src')
                 if (cookie('env')) {
@@ -1872,14 +1892,16 @@ Stratus.Internals.LoadImage = (obj: {el?: any, spy?: any, size?: any, ignoreSpy?
             const backgroundPreload = new Image()
             setImageFetchPriority(backgroundPreload, 'low')
             backgroundPreload.onload = () => {
+                if (!isCurrentSource()) {
+                    return
+                }
                 el.css('background-image', 'url(' + srcProtocol + ')')
-                el.addClass('loaded').removeClass('loading placeholder')
-                el.attr('data-loading', dehydrate(false))
-                el.removeAttr('data-stratus-src-pending-src')
-                el.attr('data-stratus-src-loaded-signature', dehydrate(getCurrentLoadSignature()))
-                obj.nextCheckAt = Number.MAX_SAFE_INTEGER
+                markImageLoaded()
             }
             backgroundPreload.onerror = () => {
+                if (!isCurrentSource()) {
+                    return
+                }
                 el.attr('data-loading', dehydrate(false))
                 el.removeAttr('data-stratus-src-pending-src')
                 if (cookie('env')) {
@@ -2102,26 +2124,38 @@ Stratus.Internals.LoadStratusSrcElements = (forceRetry = false) => {
     }
     const elements = document.querySelectorAll('[data-stratus-src], [stratus-src]')
     forEach(elements, (nativeEl: any) => {
-        if (!nativeEl || nativeEl.getAttribute('data-stratus-src') === 'false') {
+        if (!nativeEl || nativeEl.getAttribute('data-stratus-src') === 'false' || nativeEl.getAttribute('stratus-src') === 'false') {
             return
         }
         bindScrollableAncestors(nativeEl)
         const tagType = String(nativeEl.tagName || '').toLowerCase()
         const el = jQuery(nativeEl)
-        const src = normalizeLazySrc(hydrate(el.attr('data-src'))) ||
-            normalizeLazySrc(el.attr('data-src')) ||
+        const previousFallback = nativeEl.__stratusSrcFallback || null
+        const dataSrc = normalizeLazySrc(hydrate(el.attr('data-src'))) || normalizeLazySrc(el.attr('data-src'))
+        const nativeSrc = normalizeLazySrc(el.attr('src'))
+        // A synthesized fallback must not become an explicit source on the next scan.
+        const explicitSrc = (dataSrc !== previousFallback ? dataSrc : null) ||
             normalizeLazySrc(hydrate(el.attr('data-stratus-src'))) ||
             normalizeLazySrc(el.attr('data-stratus-src')) ||
             normalizeLazySrc(hydrate(el.attr('stratus-src'))) ||
             normalizeLazySrc(el.attr('stratus-src')) ||
-            normalizeLazySrc(el.attr('src')) ||
-            normalizeLazySrc(el.attr('data-stratus-src-natural-ratio-src'))
+            (nativeSrc !== previousFallback && nativeSrc !== placeholderImageSrc ? nativeSrc : null)
+        const src = explicitSrc || normalizeLazySrc(el.attr('data-stratus-src-natural-ratio-src'))
 
         if (!src) {
             return
         }
-        if (!el.attr('data-src')) {
+        if ((!el.attr('data-src') || dataSrc === previousFallback) && dataSrc !== src) {
             el.attr('data-src', src)
+        }
+        nativeEl.__stratusSrcFallback = explicitSrc ? null : src
+        const fallbackReplaced = previousFallback && src !== previousFallback
+        if (fallbackReplaced) {
+            nativeEl.__stratusSrcFallbackReplacement = src
+            // Release source-specific terminal/pending state, even for equal-sized replacements.
+            el.attr('data-loading', dehydrate(false))
+            el.removeAttr('data-size data-stratus-src-last-check data-stratus-src-loaded-signature data-stratus-src-pending-src')
+            el.removeClass('loaded loading')
         }
         if (tagType === 'img' && !el.attr('src')) {
             el.attr('src', placeholderImageSrc)
@@ -2143,6 +2177,9 @@ Stratus.Internals.LoadStratusSrcElements = (forceRetry = false) => {
         } else {
             group.el = el
             group.spy = spyEl && spyEl.length ? spyEl : el
+        }
+        if (fallbackReplaced) {
+            group.nextCheckAt = null
         }
         if (
             forceRetry &&

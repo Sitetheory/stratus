@@ -1,7 +1,8 @@
 {
   "filename": "stratusjs-runtime-0.15.7.tgz",
   "version": "0.15.7",
-  "integrity": "sha512-szwAdcWwYe+4s7+6P5p3Pq6PRfk5fwAA08gPoGYV5vxvasHBVXUIagOTgHYN4bH1POmfRvMqZegIyXmmAGPK2A==",
-  "shasum": "c1edce47b7caaa53c60490149e5e474dfe8cefe6",
-  "unpackedSize": 358401
+  "integrity": "sha512-u7eA5L0ZdI034fcsN3MfiTe5gjXaDP5Hn5qqZFakKdIFjR1StjK9h7V9abo0b18jXI0vrzDLxk8Jk6nlSxl16w==",
+  "shasum": "f5b5f4126fff4873aa16b66aacc702c5b1aff19b",
+  "unpackedSize": 364131,
+  "runtimeSourceSha256": "e9bb60d88356f194ced7b39f49623379df2c01751c69335127dbc9af6fcbd012"
 }

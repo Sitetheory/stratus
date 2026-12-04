@@ -6,7 +6,8 @@
       "## Server Deployment Setup",
       "## Follow-Up Workspace Setup and Testing",
       "## DEV Upload \u2014 December 4",
-      "## Completed DEV Acceptance"
+      "## Completed DEV Acceptance",
+      "## Review Follow-Up — December 4"
     ]
   }
 }
@@ -134,3 +135,46 @@ image. Navigation overlap/cropped hero are1.9 compatibility findings, not
 missing client CSS and not fixed by this runtime patch. Retain them as a
 separate release follow-up; do not promote the entire DEV1.9 page/release to
 repair live thumbnails.
+
+## Review Follow-Up — December 4
+
+Both actionable review findings were reproduced and repaired. Registration
+tracks synthesized thumbnail sources separately, so a late explicit data-src,
+data-stratus-src or stratus-src can replace the fallback. Source replacement
+releases pending/terminal size and loading state, and stale asynchronous
+callbacks cannot overwrite the new image or clear its pending state. Both
+prefixed and unprefixed false sentinels prevent registration/loading. Changed
+thumbnail fallbacks remain reloadable.
+
+The regression now executes the real registration and LoadImage functions with
+jsdom/jQuery and controlled image completion. It fails on the previous PR head
+with the thumbnail still selected instead of the late explicit URL. Fixed tests
+cover already-loaded and pending fallbacks, stale completion after replacement,
+changed thumbnails, explicit-source priority and both disable spellings. Full
+npm test passes, including build, all image/IDX/editor regressions and lint;
+final TypeScript/compression and the focused regression are repeated after the
+last source adjustment.
+
+DEV1.8 and1.9 source before replacement matched this task's previous head
+(SHA2565036c208707768de780ae3665911a68f98a63a131f0362f2025762b0c170fd65).
+Only the same four runtime files are updated; no bootstrap or other unmerged
+shared assets are replaced and no operational cache purge is run. Existing
+SSH access was refreshed with the authorized dev-update-firewall helper.
+
+On the actual DEV1.9 imported runtime, real Vimeo background fixtures loaded
+with both attribute spellings; late explicit replacements switched to the other
+Vimeo image; both false fixtures remained untouched. Reload removed all
+fixtures. Both reported native cards still showed1200px previews at390px width
+with opacity1 and no horizontal overflow. A coreVersion1.8 query still selected
+DEV1.9 assets, so do not claim that URL proves full1.8-template acceptance.
+The same runtime asset is staged on DEV1.8; live1.8 delivery remains pending.
+
+The reserved unpublished0.15.7 artifact is regenerated from the final build.
+Its current integrity and source hash are authoritative in
+runtime-0.15.7-artifact.json; earlier artifact hashes are superseded. The central
+CMS1.9 checklist in PR4215 contains exact publication, root/browser dependency,
+retained artifact, installation, deployment and two-site activation steps, with
+unpublished package/current0.15.6 CMS pins explicitly recorded as blockers.
+No production deployment/publication/activation has occurred. Keep the task
+worktree and artifact until integration, approved rollout and live acceptance;
+then verify and perform scoped cleanup.
