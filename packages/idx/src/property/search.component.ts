@@ -73,6 +73,7 @@ type ListingTypeSelectionSetting = {
 export type IdxPropertySearchScope = IdxSearchScope & {
     widgetName: string
     initialized: boolean
+    styled: boolean
     listId: string
     listInitialized: boolean
     listLinkUrl: string
@@ -277,7 +278,18 @@ Stratus.Components.IdxPropertySearch = {
             Idx.setTokenURL($attrs.tokenUrl)
         }
 
-        Stratus.Internals.CssLoader(localDistStyle).then()
+        // ng-cloak ends at Angular compilation, before asynchronous CSS may load.
+        // Keep the existing template scope and controls hidden until CSS is ready.
+        $scope.styled = false
+        let destroyed = false
+        $scope.$on('$destroy', () => { destroyed = true })
+        Stratus.Internals.CssLoader(localDistStyle).then(() => {
+            if (destroyed) return
+            $scope.styled = true
+            $scope.$applyAsync()
+        }).catch((error: any) => {
+            if (!destroyed) console.error('Unable to load IDX search styles.', error)
+        })
 
         // Default values
         let defaultQuery: LooseObject
