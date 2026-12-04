@@ -10,7 +10,7 @@ function load (attrs, lateSource) {
   const node = { tagName: 'DIV', parentElement: null, getAttribute: name => attrs[name] }
   let loaded = null
   const el = { attr (name, value) { if (arguments.length === 2) { attrs[name] = value; return this } return attrs[name] }, hasClass: () => false }
-  const Stratus = { Environment: { get: () => null }, RegisterGroup: { add () {} }, Internals: { LoadImage (group) { loaded = group.el.attr ('data-src') }, OnScroll () {}, SchedulePassiveStratusSrcLoad () {} } }
+  const Stratus = { Environment: { get: () => null }, RegisterGroup: { add () {} }, Internals: { LoadImage (group) { loaded = group.el.attr('data-src') }, OnScroll () {}, SchedulePassiveStratusSrcLoad () {} } }
   const context = { Stratus, document: { querySelectorAll: () => [node] }, window: { location: { protocol: 'https:', href: 'https://hellomarket.io/Why' } }, URL, isString: x => typeof x === 'string', hydrate: x => x, dehydrate: x => x, forEach: (xs, fn) => xs.forEach(fn), jQuery: () => el }
   vm.runInNewContext(code, context)
   Stratus.Internals.LoadStratusSrcElements()
@@ -22,9 +22,9 @@ function load (attrs, lateSource) {
   return loaded
 }
 const thumbnail = 'https://i.vimeocdn.com/video/example-d_295x166'
-assert.equal(load ({ 'data-stratus-src': 'true', 'data-stratus-src-natural-ratio-src': thumbnail, 'data-stratus-src-resize': 'false' }), thumbnail)
-assert.equal(load ({ 'data-stratus-src': 'true', 'data-src': '/primary.jpg', 'data-stratus-src-natural-ratio-src': thumbnail }), '/primary.jpg')
-assert.equal(load ({ 'data-stratus-src': 'false', 'data-stratus-src-natural-ratio-src': thumbnail }), null)
-assert.equal(load ({ 'data-stratus-src': 'true' }), null)
-assert.equal(load ({ 'data-stratus-src': 'true' }, thumbnail), thumbnail)
+assert.equal(load({ 'data-stratus-src': 'true', 'data-stratus-src-natural-ratio-src': thumbnail, 'data-stratus-src-resize': 'false' }), thumbnail)
+assert.equal(load({ 'data-stratus-src': 'true', 'data-src': '/primary.jpg', 'data-stratus-src-natural-ratio-src': thumbnail }), '/primary.jpg')
+assert.equal(load({ 'data-stratus-src': 'false', 'data-stratus-src-natural-ratio-src': thumbnail }), null)
+assert.equal(load({ 'data-stratus-src': 'true' }), null)
+assert.equal(load({ 'data-stratus-src': 'true' }, thumbnail), thumbnail)
 console.log('External thumbnail registration checks passed')
