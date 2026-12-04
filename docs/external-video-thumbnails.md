@@ -1,0 +1,17 @@
+# External Video Thumbnail Recovery
+
+Owner: marketing/platform workspace. Shared Stratus fix, client content records in client-custom PR8. Branch fix/external-video-thumbnails targets upstream/master. Canonical Stratus release/compass-viewport remains untouched. Isolated checkout required because that canonical branch belongs to other work.
+
+Vimeo fallback resolves correctly in Content API bestImage. On Why article cards479463/479464, the native loader registers before dynamic background styles settle; extensionless external thumbnails subsequently retain only data-stratus-src-natural-ratio-src, resize=false, and shimmer styling with no data-src. Use that resolved source as the final fallback in native registration and LoadImage; observe later changes to that attribute. Explicit sources retain priority.
+
+Checks: external registration regression covers extensionless URL, explicit-source priority, disabled loading and absent source. npm run compileTypeScript passed. Live browser diagnosis supplied data-src temporarily from the existing thumbnail attribute; both cards loaded their Vimeo images and gained loaded class. Reload cleared the temporary test. No production code deployment, article image replacement or cache invalidation performed.
+
+## Server Deployment Setup
+
+Pending: approved normal Stratus runtime build/publication through the platform release workflow. Do not copy isolated files into shared DEV or overwrite active unmerged bundles. No schema or credentials required. No manual cache purge authorized. Keep current runtime version available for rollback.
+
+## Follow-Up Workspace Setup and Testing
+
+Next: install matching current dependencies/build, validate on isolated or coordinated DEV with extensionless external thumbnails arriving after initial registration; also verify normal CDN backgrounds, native img, image override, changed thumbnail and disabled loading. Hand off this evidence to the exact numbered CMS release checklist (oldest affected release first; central1.9 checklist entry also required) before release readiness. Canonical1.9 checklist is dirty under another task and was not edited.
+
+Acceptance URLs: https://hellomarket.io/Why — cards for How Can I Double My Marketing Budget and Conversion Rates and Your Website Should Be a Revenue Generating Machine show Vimeo previews when scrolled onscreen; article links and video playback remain functional. Stop/rollback if other lazy images regress. After approved integration/deployment and live acceptance, remove isolated worktree/branches; preserve canonical shared dependencies. Current status: implemented and locally checked; DEV acceptance, release handoff, review, deployment and cleanup pending.

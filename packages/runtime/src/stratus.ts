@@ -1398,6 +1398,7 @@ Stratus.Internals.LoadImage = (obj: {el?: any, spy?: any, size?: any, ignoreSpy?
         let src: any = normalizeLazyImageSrc(hydrate(el.attr('data-src'))) ||
             normalizeLazyImageSrc(el.attr('data-src')) ||
             normalizeLazyImageSrc(el.attr('src')) ||
+            normalizeLazyImageSrc(el.attr('data-stratus-src-natural-ratio-src')) ||
             null
         // NOTE: Element can be either <img> or any element with background image in style
         const getBackgroundImageSrc = (backgroundImage: string): string|null => {
@@ -2113,7 +2114,8 @@ Stratus.Internals.LoadStratusSrcElements = (forceRetry = false) => {
             normalizeLazySrc(el.attr('data-stratus-src')) ||
             normalizeLazySrc(hydrate(el.attr('stratus-src'))) ||
             normalizeLazySrc(el.attr('stratus-src')) ||
-            normalizeLazySrc(el.attr('src'))
+            normalizeLazySrc(el.attr('src')) ||
+            normalizeLazySrc(el.attr('data-stratus-src-natural-ratio-src'))
 
         if (!src) {
             return
@@ -2285,7 +2287,7 @@ Stratus.Internals.WatchStratusSrcElements = () => {
     })
     Stratus.Internals.stratusSrcMutationObserver.observe(document.documentElement, {
         attributes: true,
-        attributeFilter: ['data-stratus-src', 'stratus-src', 'data-src', 'src'],
+        attributeFilter: ['data-stratus-src', 'stratus-src', 'data-src', 'src', 'data-stratus-src-natural-ratio-src'],
         childList: true,
         subtree: true
     })
