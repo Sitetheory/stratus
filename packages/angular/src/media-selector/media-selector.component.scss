@@ -1,3 +1,20 @@
+// Bound selector/library popup layers locally, including AngularJS libraries
+// opened next to the Angular selector. Keep hovered/focused selections above
+// adjacent fields without leaking tile z-index values into unrelated dialogs.
+sa-media-selector,
+sa-internal-media-selector,
+stratus-media-selector {
+  position: relative;
+  z-index: 1;
+}
+
+sa-media-selector:hover,
+sa-media-selector:focus-within,
+sa-internal-media-selector:hover,
+sa-internal-media-selector:focus-within {
+  z-index: 2;
+}
+
 
 /* Styles for Both Media Selector and Media Selected Areas */
 
@@ -226,12 +243,9 @@ sa-internal-media-selector,
         cursor: move;
       }
     }
-    &-box:active {
-      //box-shadow: 0 5px 5px -3px rgba(0, 0, 0, 0.2),
-      //0 8px 10px 1px rgba(0, 0, 0, 0.14),
-      //0 3px 14px 2px rgba(0, 0, 0, 0.12);
-      opacity: 0.6;
-    }
+    // The box contains the action popup too. Do not fade it on :active:
+    // opacity creates a new stacking context between mouse-down and mouse-up,
+    // dropping the popup behind adjacent fields/library and cancelling clicks.
     &-box:last-child {
       //border: none;
     }
