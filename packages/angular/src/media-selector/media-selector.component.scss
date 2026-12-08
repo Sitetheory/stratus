@@ -11,7 +11,9 @@ stratus-media-selector {
 sa-media-selector:hover,
 sa-media-selector:focus-within,
 sa-internal-media-selector:hover,
-sa-internal-media-selector:focus-within {
+sa-internal-media-selector:focus-within,
+stratus-media-selector:hover,
+stratus-media-selector:focus-within {
   z-index: 2;
 }
 
