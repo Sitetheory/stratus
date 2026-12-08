@@ -40,8 +40,8 @@ Keyboard Enter must work and actual CDK dragging must reorder the two fixture it
 `MEDIA_SELECTOR_BASELINE_REF`); with the library open it covers the copy action.
 The patched route must retain each action's hit target while mouse-down is held.
 
-Release candidate: `@stratusjs/angular@0.13.19`; whole-container active opacity is
-removed and selector/library hosts bound popup layers locally. No new handlers,
+Release candidate: `@stratusjs/angular@0.13.19`. Whole-container active
+opacity is removed and selector/library hosts bound popup layers locally. No new handlers,
 model/save changes or application-specific selectors. Full Stratus npm test passes.
 Sitetheory must install the reviewed package, refresh its retained browser assets,
 and verify real admin/live-edit dialogs before removing its compatibility guard.
