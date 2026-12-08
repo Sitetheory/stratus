@@ -42,6 +42,10 @@ failing SCSS at `740e3a02` (override via `MEDIA_SELECTOR_BASELINE_REF`);
 with the library open it covers the copy action. The patched route must
 retain each action's hit target while mouse-down is held.
 
+Click Library Control, then hover a selected image: retained library focus
+must not cover the selected popup. Reverse keyboard focus/pointer hover as
+well. Component layers are normal1, focus2, hover3, independent of DOM order.
+
 Release candidate: `@stratusjs/angular@0.13.19`. Whole-container active
 opacity is removed and selector/library hosts bound popup layers locally. No
 new handlers, model/save changes or application-specific selectors. Full
