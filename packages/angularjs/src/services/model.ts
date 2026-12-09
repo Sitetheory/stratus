@@ -1100,7 +1100,7 @@ export class Model<T = LooseObject> extends ModelBase<T> {
             options = {}
         }
         options.patch = has(options, 'patch') ? options.patch : true
-        return new Promise(async (resolve: any, reject: any) => {
+        const request = new Promise(async (resolve: any, reject: any) => {
             this.sync(this.getIdentifier() ? 'PUT' : 'POST',
                 this.toJSON({
                     patch: options.patch
@@ -1140,6 +1140,10 @@ export class Model<T = LooseObject> extends ModelBase<T> {
                     return
                 })
         })
+        // The failure is already reported above; callers that chain still receive the rejection.
+        // Without this, a caller with nothing chained (e.g. ng-click="model.save()") logs an unhandled rejection.
+        request.catch(() => {})
+        return request
     }
 
     saveIdle() {
