@@ -868,6 +868,9 @@ export class Model<T = LooseObject> extends ModelBase<T> {
                     // || (!this.meta.has('success') && this.meta.has('status') && this.meta.get('status[0].code') !== 'SUCCESS')
                 ) {
                     this.error = true
+                } else if (action !== 'GET' && isSoftStatusFailure(responseMeta, payload)) {
+                    // Refused write: the last saved values stay the baseline, so what was sent still counts as unsaved
+                    this.sent = cloneDeep(this.recv)
                 } else if (isArray(payload) && payload.length) {
                     this.recv = head(payload)
                 } else if (isObject(payload) && !isArray(payload)) {
@@ -964,7 +967,7 @@ export class Model<T = LooseObject> extends ModelBase<T> {
                 this.meta.clearTemp()
 
                 const statusMessage = getPreferredStatusMessage((response as LooseObject).meta || {})
-                if (this.toast && statusMessage && hasNotableStatus((response as LooseObject).meta || {})) {
+                if (this.toast && this.errorToast && statusMessage && hasNotableStatus((response as LooseObject).meta || {})) {
                     Toastify({
                         text: statusMessage,
                         duration: 12000,
@@ -1002,7 +1005,7 @@ export class Model<T = LooseObject> extends ModelBase<T> {
                         this.collection.pending = false
                     }
                     const statusMessage = getPreferredStatusMessage(successfulResponseMeta)
-                    if (this.toast && statusMessage && hasNotableStatus(successfulResponseMeta)) {
+                    if (this.toast && this.errorToast && statusMessage && hasNotableStatus(successfulResponseMeta)) {
                         Toastify({
                             text: statusMessage,
                             duration: 12000,
@@ -1100,7 +1103,7 @@ export class Model<T = LooseObject> extends ModelBase<T> {
             options = {}
         }
         options.patch = has(options, 'patch') ? options.patch : true
-        return new Promise(async (resolve: any, reject: any) => {
+        const request = new Promise(async (resolve: any, reject: any) => {
             this.sync(this.getIdentifier() ? 'PUT' : 'POST',
                 this.toJSON({
                     patch: options.patch
@@ -1140,6 +1143,10 @@ export class Model<T = LooseObject> extends ModelBase<T> {
                     return
                 })
         })
+        // The failure is already reported above; callers that chain still receive the rejection.
+        // Without this, a caller with nothing chained (e.g. ng-click="model.save()") logs an unhandled rejection.
+        request.catch(() => {})
+        return request
     }
 
     saveIdle() {

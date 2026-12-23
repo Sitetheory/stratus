@@ -163,7 +163,8 @@ export class TimezoneSelectorComponent extends RootComponent implements OnInit {
             debounce(() => timer(500)),
             catchError(this.handleObservableError)
         ).subscribe(evt => {
-            if (this.inputTimezone.value === evt) {
+            // Compared with the chosen timezone, not the input, which may hold text still being typed
+            if ((this.timezone || null) === (evt || null)) {
                 if (this.initialized) {
                     this.refresh().then()
                 }
@@ -176,15 +177,19 @@ export class TimezoneSelectorComponent extends RootComponent implements OnInit {
         })
     }
     async ngOnInit() {
-        // Watch for input box changes
-        this.inputTimezone.valueChanges.forEach((value?: string) => this.valueChanged(value)).then()
+        // Typing only filters the list; an emptied input box clears the timezone
+        this.inputTimezone.valueChanges.subscribe((value?: string) => {
+            if (!value) {
+                this.setTimezone()
+            }
+        })
         this.updateLabel()
         this.initialized = true
     }
 
     private updateLabel() {
         if (isEmpty(this.timezone) || this.timezone === 'local') {
-            this.label = `(local - Currently displayed in ${this.currentTimezone})`
+            this.label = `Local time (${this.currentTimezone})`
         } else {
             this.label = 'Select Timezone'
         }
@@ -225,15 +230,15 @@ export class TimezoneSelectorComponent extends RootComponent implements OnInit {
         return this.model.get(this.property)
     }
 
-    /** Any time the value of the input box is changed */
-    valueChanged(value: string) {
-        if (!value) {
+    /** Store a timezone from the list, or none, on the model */
+    private setTimezone(value?: string) {
+        value = value || null
+        if ((this.timezone || null) === value) {
             return
         }
         // Update the field to allow external apps to read
         this.timezone = value
         this.updateLabel()
-        this.inputTimezone.setValue(this.timezone)
         if (!this.model || !this.model.completed) {
             return
         }
@@ -260,11 +265,24 @@ export class TimezoneSelectorComponent extends RootComponent implements OnInit {
         return err
     }
 
-    /** When a timezone option is clicked, process it by manually noting that it changed */
+    /** When a timezone option is clicked, store it */
     timezoneSelected(value?: string) {
         if(!value) {
             return
         }
-        this.valueChanged(value)
+        this.setTimezone(value)
+    }
+
+    /** Text that was typed but is not a timezone goes back to the stored one */
+    restoreTimezone() {
+        const value = this.inputTimezone.value
+        if (!value || value === this.timezone) {
+            return
+        }
+        if (this.timezoneList.includes(value)) {
+            this.setTimezone(value)
+            return
+        }
+        this.inputTimezone.setValue(this.timezone || '')
     }
 }

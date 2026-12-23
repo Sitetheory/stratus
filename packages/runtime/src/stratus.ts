@@ -1149,6 +1149,9 @@ Stratus.Internals.LoadImage = (obj: {el?: any, spy?: any, size?: any, ignoreSpy?
     // we are able to.  We need to slowly phase out the previous jQuery logic
     // for something more Stable and lightweight.
     const nativeEl: any = head(el)
+    if (nativeEl.getAttribute('data-stratus-src') === 'false' || nativeEl.getAttribute('stratus-src') === 'false') {
+        return
+    }
     const now = Date.now()
     const lastCheck = Number(hydrate(el.attr('data-stratus-src-last-check')) || 0)
     if (lastCheck && now - lastCheck < 200) {
@@ -1398,6 +1401,7 @@ Stratus.Internals.LoadImage = (obj: {el?: any, spy?: any, size?: any, ignoreSpy?
         let src: any = normalizeLazyImageSrc(hydrate(el.attr('data-src'))) ||
             normalizeLazyImageSrc(el.attr('data-src')) ||
             normalizeLazyImageSrc(el.attr('src')) ||
+            normalizeLazyImageSrc(el.attr('data-stratus-src-natural-ratio-src')) ||
             null
         // NOTE: Element can be either <img> or any element with background image in style
         const getBackgroundImageSrc = (backgroundImage: string): string|null => {
@@ -1463,7 +1467,7 @@ Stratus.Internals.LoadImage = (obj: {el?: any, spy?: any, size?: any, ignoreSpy?
 
         if (type !== 'img' && !isExplicitStratusSrc()) {
             const backgroundSrc = getBackgroundImageSrc(el.css('background-image'))
-            if (backgroundSrc && backgroundSrc !== src) {
+            if (backgroundSrc && backgroundSrc !== src && nativeEl.__stratusSrcFallbackReplacement !== src) {
                 const currentDataSize = hydrate(el.attr('data-size')) || null
                 const currentSizedSrc = currentDataSize ? getSizedImageSrc(src, currentDataSize) : null
                 if (normalizeImageSrc(backgroundSrc) !== normalizeImageSrc(currentSizedSrc)) {
@@ -1755,6 +1759,7 @@ Stratus.Internals.LoadImage = (obj: {el?: any, spy?: any, size?: any, ignoreSpy?
         }
 
         const srcOriginProtocol: string = srcOrigin.startsWith('//') ? window.location.protocol + srcOrigin : srcOrigin
+        const isCurrentSource = () => normalizeImageSrc(normalizeLazyImageSrc(hydrate(el.attr('data-src'))) || normalizeLazyImageSrc(el.attr('data-src')) || srcOrigin) === normalizeImageSrc(srcOrigin)
         const renderedSrc = type === 'img' ? el.attr('src') : getBackgroundImageSrc(el.css('background-image'))
         const renderedOriginLoaded = normalizeImageSrc(renderedSrc) === normalizeImageSrc(srcOriginProtocol)
         const setImageFetchPriority = (image: any, priority: 'high'|'low'|'auto') => {
@@ -1766,6 +1771,9 @@ Stratus.Internals.LoadImage = (obj: {el?: any, spy?: any, size?: any, ignoreSpy?
             }
         }
         const markImageLoaded = () => {
+            if (!isCurrentSource()) {
+                return
+            }
             if (type === 'img' && isTransparentImageSrc(el.attr('src'))) {
                 return
             }
@@ -1773,6 +1781,7 @@ Stratus.Internals.LoadImage = (obj: {el?: any, spy?: any, size?: any, ignoreSpy?
             el.attr('data-loading', dehydrate(false))
             el.removeAttr('data-stratus-src-pending-src')
             el.attr('data-stratus-src-loaded-signature', dehydrate(getCurrentLoadSignature()))
+            nativeEl.__stratusSrcFallbackReplacement = null
             obj.nextCheckAt = Number.MAX_SAFE_INTEGER
         }
 
@@ -1805,12 +1814,18 @@ Stratus.Internals.LoadImage = (obj: {el?: any, spy?: any, size?: any, ignoreSpy?
             setImageFetchPriority(loadEl, 'low')
             loadEl.attr('src', srcOriginProtocol)
             loadEl.on('load', () => {
+                if (!isCurrentSource()) {
+                    return
+                }
                 // If the image wasn't set in the background yet, set it now
                 el.css('background-image', 'url(' + srcOriginProtocol + ')')
                 el.addClass('loaded').removeClass('loading')
                 jQuery(this).remove() // prevent memory leaks
             })
             loadEl.on('error', () => {
+                if (!isCurrentSource()) {
+                    return
+                }
                 // This is the smallest size, so there is nothing to fallback to. Let's hope a bigger size below fixes the image
                 el.attr('data-loading', dehydrate(false))
                 if (cookie('env')) {
@@ -1849,11 +1864,17 @@ Stratus.Internals.LoadImage = (obj: {el?: any, spy?: any, size?: any, ignoreSpy?
             setImageFetchPriority(preFetchEl, obj.passive ? 'low' : 'high')
             el.attr('data-stratus-src-pending-src', dehydrate(srcProtocol))
             preFetchEl.on('load', () => {
+                if (!isCurrentSource()) {
+                    return
+                }
                 el.attr('src', srcProtocol)
                 markImageLoaded()
                 jQuery(this).remove() // prevent memory leaks
             })
             preFetchEl.on('error', () => {
+                if (!isCurrentSource()) {
+                    return
+                }
                 el.attr('data-loading', dehydrate(false))
                 el.removeAttr('data-stratus-src-pending-src')
                 if (cookie('env')) {
@@ -1871,14 +1892,16 @@ Stratus.Internals.LoadImage = (obj: {el?: any, spy?: any, size?: any, ignoreSpy?
             const backgroundPreload = new Image()
             setImageFetchPriority(backgroundPreload, 'low')
             backgroundPreload.onload = () => {
+                if (!isCurrentSource()) {
+                    return
+                }
                 el.css('background-image', 'url(' + srcProtocol + ')')
-                el.addClass('loaded').removeClass('loading placeholder')
-                el.attr('data-loading', dehydrate(false))
-                el.removeAttr('data-stratus-src-pending-src')
-                el.attr('data-stratus-src-loaded-signature', dehydrate(getCurrentLoadSignature()))
-                obj.nextCheckAt = Number.MAX_SAFE_INTEGER
+                markImageLoaded()
             }
             backgroundPreload.onerror = () => {
+                if (!isCurrentSource()) {
+                    return
+                }
                 el.attr('data-loading', dehydrate(false))
                 el.removeAttr('data-stratus-src-pending-src')
                 if (cookie('env')) {
@@ -2101,25 +2124,38 @@ Stratus.Internals.LoadStratusSrcElements = (forceRetry = false) => {
     }
     const elements = document.querySelectorAll('[data-stratus-src], [stratus-src]')
     forEach(elements, (nativeEl: any) => {
-        if (!nativeEl || nativeEl.getAttribute('data-stratus-src') === 'false') {
+        if (!nativeEl || nativeEl.getAttribute('data-stratus-src') === 'false' || nativeEl.getAttribute('stratus-src') === 'false') {
             return
         }
         bindScrollableAncestors(nativeEl)
         const tagType = String(nativeEl.tagName || '').toLowerCase()
         const el = jQuery(nativeEl)
-        const src = normalizeLazySrc(hydrate(el.attr('data-src'))) ||
-            normalizeLazySrc(el.attr('data-src')) ||
+        const previousFallback = nativeEl.__stratusSrcFallback || null
+        const dataSrc = normalizeLazySrc(hydrate(el.attr('data-src'))) || normalizeLazySrc(el.attr('data-src'))
+        const nativeSrc = normalizeLazySrc(el.attr('src'))
+        // A synthesized fallback must not become an explicit source on the next scan.
+        const explicitSrc = (dataSrc !== previousFallback ? dataSrc : null) ||
             normalizeLazySrc(hydrate(el.attr('data-stratus-src'))) ||
             normalizeLazySrc(el.attr('data-stratus-src')) ||
             normalizeLazySrc(hydrate(el.attr('stratus-src'))) ||
             normalizeLazySrc(el.attr('stratus-src')) ||
-            normalizeLazySrc(el.attr('src'))
+            (nativeSrc !== previousFallback && nativeSrc !== placeholderImageSrc ? nativeSrc : null)
+        const src = explicitSrc || normalizeLazySrc(el.attr('data-stratus-src-natural-ratio-src'))
 
         if (!src) {
             return
         }
-        if (!el.attr('data-src')) {
+        if ((!el.attr('data-src') || dataSrc === previousFallback) && dataSrc !== src) {
             el.attr('data-src', src)
+        }
+        nativeEl.__stratusSrcFallback = explicitSrc ? null : src
+        const fallbackReplaced = previousFallback && src !== previousFallback
+        if (fallbackReplaced) {
+            nativeEl.__stratusSrcFallbackReplacement = src
+            // Release source-specific terminal/pending state, even for equal-sized replacements.
+            el.attr('data-loading', dehydrate(false))
+            el.removeAttr('data-size data-stratus-src-last-check data-stratus-src-loaded-signature data-stratus-src-pending-src')
+            el.removeClass('loaded loading')
         }
         if (tagType === 'img' && !el.attr('src')) {
             el.attr('src', placeholderImageSrc)
@@ -2141,6 +2177,9 @@ Stratus.Internals.LoadStratusSrcElements = (forceRetry = false) => {
         } else {
             group.el = el
             group.spy = spyEl && spyEl.length ? spyEl : el
+        }
+        if (fallbackReplaced) {
+            group.nextCheckAt = null
         }
         if (
             forceRetry &&
@@ -2285,7 +2324,7 @@ Stratus.Internals.WatchStratusSrcElements = () => {
     })
     Stratus.Internals.stratusSrcMutationObserver.observe(document.documentElement, {
         attributes: true,
-        attributeFilter: ['data-stratus-src', 'stratus-src', 'data-src', 'src'],
+        attributeFilter: ['data-stratus-src', 'stratus-src', 'data-src', 'src', 'data-stratus-src-natural-ratio-src'],
         childList: true,
         subtree: true
     })
@@ -2534,7 +2573,10 @@ Stratus.Internals.Renderer = (brief: any) => {
 }
 
 // TODO: Move to a module that loads separately
-Stratus.Loaders.Angular = function AngularLoader() {
+// Collect the requirements, AngularJS modules and stylesheets for the Stratus elements found under `root`.
+// The boot loader scans the whole document; Stratus.Loaders.AngularElement scans one late-inserted subtree, and
+// must not overwrite the roster counts the boot scan recorded.
+const angularRequirements = (root: ParentNode, trackRoster: boolean): any => {
     let requirement: any
     let nodes: any
     let injection: any
@@ -2589,7 +2631,9 @@ Stratus.Loaders.Angular = function AngularLoader() {
 
         // digest roster
         if (isArray(element.selector)) {
-            element.length = 0
+            if (trackRoster) {
+                element.length = 0
+            }
             forEach(element.selector, (selector: any) => {
                 const selectors = (
                     isString(selector) &&
@@ -2597,8 +2641,10 @@ Stratus.Loaders.Angular = function AngularLoader() {
                     !selector.match(/-boot$/)
                 ) ? [selector, `${selector}-boot`] : [selector]
                 forEach(selectors, (activeSelector: any) => {
-                    nodes = document.querySelectorAll(activeSelector)
-                    element.length += nodes.length
+                    nodes = root.querySelectorAll(activeSelector)
+                    if (trackRoster) {
+                        element.length += nodes.length
+                    }
                     if (!nodes.length) {
                         return
                     }
@@ -2619,8 +2665,10 @@ Stratus.Loaders.Angular = function AngularLoader() {
                 })
             })
         } else if (isString(element.selector)) {
-            nodes = document.querySelectorAll(element.selector)
-            element.length = nodes.length
+            nodes = root.querySelectorAll(element.selector)
+            if (trackRoster) {
+                element.length = nodes.length
+            }
             if (!nodes.length) {
                 return
             }
@@ -2660,6 +2708,112 @@ Stratus.Loaders.Angular = function AngularLoader() {
     forEach(container, (element: any, key: any) => {
         container[key] = uniq(element)
     })
+
+    return container
+}
+
+// Froala and CodeMirror stylesheets, needed once the Froala directive is present.
+const froalaStylesheets = (): string[] => {
+    const froalaPath: any = boot.configuration.paths.froala.replace(/\/[^/]+\/?[^/]+\/?$/, '')
+    return [
+        // FIXME this is sitetheory only
+        `${Stratus.BaseUrl}sitetheorycore/css/sitetheory.codemirror.css`,
+        `${Stratus.BaseUrl}${boot.configuration.paths.codemirror.replace(/\/([^/]+)\/?$/, '')}/codemirror.css`,
+        `${Stratus.BaseUrl}${froalaPath}/css/froala_editor.min.css`,
+        `${Stratus.BaseUrl}${froalaPath}/css/froala_style.min.css`,
+        `${Stratus.BaseUrl}${froalaPath}/css/plugins/code_view.min.css`,
+        `${Stratus.BaseUrl}${froalaPath}/css/plugins/draggable.min.css`,
+        `${Stratus.BaseUrl}${froalaPath}/css/plugins/file.min.css`,
+        `${Stratus.BaseUrl}${froalaPath}/css/plugins/fullscreen.min.css`,
+        `${Stratus.BaseUrl}${froalaPath}/css/plugins/help.min.css`,
+        `${Stratus.BaseUrl}${froalaPath}/css/plugins/image.min.css`,
+        `${Stratus.BaseUrl}${froalaPath}/css/plugins/image_manager.min.css`,
+        `${Stratus.BaseUrl}${froalaPath}/css/plugins/quick_insert.min.css`,
+        `${Stratus.BaseUrl}${froalaPath}/css/plugins/special_characters.min.css`,
+        `${Stratus.BaseUrl}${froalaPath}/css/plugins/table.min.css`,
+        `${Stratus.BaseUrl}${froalaPath}/css/plugins/video.min.css`
+    ]
+}
+
+// Froala configuration for the AngularJS app, registered once jQuery Froala is present (at boot or on a late load).
+// Returns whether it was registered.
+const registerFroalaConfig = (targetModule: any): boolean => {
+    // @ts-ignore
+    if (typeof jQuery !== 'undefined' && jQuery.fn && jQuery.FroalaEditor) {
+        // @ts-ignore
+        jQuery.FroalaEditor.DEFAULTS.key = Stratus.Api.Froala
+
+        // 'insertOrderedList', 'insertUnorderedList', 'createLink', 'table'
+        const buttons: any = [
+            'bold', 'italic', 'underline', 'strikeThrough', 'subscript', 'superscript', '|', 'formatBlock',
+            'blockStyle', 'inlineStyle', 'paragraphStyle', 'paragraphFormat', 'align', 'formatOL',
+            'formatUL', 'outdent', 'indent', '|', 'insertLink', 'insertImage', 'insertVideo', 'insertFile',
+            'insertTable', '|', 'undo', 'redo', 'removeFormat', 'wordPaste', 'help', 'html', 'fullscreen'
+        ]
+        targetModule.value('froalaConfig', {
+            codeBeautifierOptions: {
+                end_with_newline: true,
+                indent_inner_html: true,
+                extra_liners: '[\'p\', \'h1\', \'h2\', \'h3\', \'h4\', \'h5\', \'h6\', \'blockquote\', \'pre\', \'ul\', \'ol\', \'table\', \'dl\']',
+                brace_style: 'expand',
+                indent_char: ' ',
+                indent_size: 4,
+                wrap_line_length: 0
+            },
+            codeMirror: true,
+            codeMirrorOptions: {
+                indentWithTabs: false,
+                lineNumbers: true,
+                lineWrapping: true,
+                mode: 'text/html',
+                tabMode: 'space',
+                tabSize: 4
+            },
+            fileUploadURL: 'https://app.sitetheory.io:3000/?session=' + cookie('SITETHEORY'),
+            htmlAllowedAttrs: ['.*'],
+            htmlAllowedEmptyTags: [
+                'textarea', 'a', '.fa',
+                'iframe', 'object', 'video',
+                'style', 'script', 'div'
+            ],
+            htmlAllowedTags: ['.*'],
+            htmlRemoveTags: [''],
+            htmlUntouched: true,
+            imageManagerPageSize: 20,
+            imageManagerScrollOffset: 10,
+            imageManagerLoadURL: '/Api/Media?payload-only=true',
+            imageManagerLoadMethod: 'GET',
+            imageManagerDeleteMethod: 'DELETE',
+            multiLine: true,
+            pasteDeniedAttrs: [''],
+            pasteDeniedTags: [''],
+            pastePlain: false,
+            toolbarSticky: false,
+            toolbarButtons: buttons,
+            toolbarButtonsMD: buttons,
+            toolbarButtonsSM: buttons,
+            toolbarButtonsXS: buttons
+        })
+        return true
+    }
+    return false
+}
+
+// Names registered on the AngularJS app at boot, so a late load registers only what is new.
+const angularRegistered: any = {
+    booted: false,
+    froalaConfig: false,
+    lazyCount: 0,
+    modules: [],
+    services: [],
+    components: [],
+    directives: [],
+    filters: [],
+    controllers: []
+}
+
+Stratus.Loaders.Angular = function AngularLoader() {
+    const container: any = angularRequirements(document, true)
 
     // Angular Injector
     // if (container.requirement.length) {
@@ -2755,64 +2909,7 @@ Stratus.Loaders.Angular = function AngularLoader() {
         ])
 
         // TODO: Make Dynamic
-        // Froala Configuration
-        // @ts-ignore
-        if (typeof jQuery !== 'undefined' && jQuery.fn && jQuery.FroalaEditor) {
-            // @ts-ignore
-            jQuery.FroalaEditor.DEFAULTS.key = Stratus.Api.Froala
-
-            // 'insertOrderedList', 'insertUnorderedList', 'createLink', 'table'
-            const buttons: any = [
-                'bold', 'italic', 'underline', 'strikeThrough', 'subscript', 'superscript', '|', 'formatBlock',
-                'blockStyle', 'inlineStyle', 'paragraphStyle', 'paragraphFormat', 'align', 'formatOL',
-                'formatUL', 'outdent', 'indent', '|', 'insertLink', 'insertImage', 'insertVideo', 'insertFile',
-                'insertTable', '|', 'undo', 'redo', 'removeFormat', 'wordPaste', 'help', 'html', 'fullscreen'
-            ]
-            angular.module('stratusApp').value('froalaConfig', {
-                codeBeautifierOptions: {
-                    end_with_newline: true,
-                    indent_inner_html: true,
-                    extra_liners: '[\'p\', \'h1\', \'h2\', \'h3\', \'h4\', \'h5\', \'h6\', \'blockquote\', \'pre\', \'ul\', \'ol\', \'table\', \'dl\']',
-                    brace_style: 'expand',
-                    indent_char: ' ',
-                    indent_size: 4,
-                    wrap_line_length: 0
-                },
-                codeMirror: true,
-                codeMirrorOptions: {
-                    indentWithTabs: false,
-                    lineNumbers: true,
-                    lineWrapping: true,
-                    mode: 'text/html',
-                    tabMode: 'space',
-                    tabSize: 4
-                },
-                fileUploadURL: 'https://app.sitetheory.io:3000/?session=' + cookie('SITETHEORY'),
-                htmlAllowedAttrs: ['.*'],
-                htmlAllowedEmptyTags: [
-                    'textarea', 'a', '.fa',
-                    'iframe', 'object', 'video',
-                    'style', 'script', 'div'
-                ],
-                htmlAllowedTags: ['.*'],
-                htmlRemoveTags: [''],
-                htmlUntouched: true,
-                imageManagerPageSize: 20,
-                imageManagerScrollOffset: 10,
-                imageManagerLoadURL: '/Api/Media?payload-only=true',
-                imageManagerLoadMethod: 'GET',
-                imageManagerDeleteMethod: 'DELETE',
-                multiLine: true,
-                pasteDeniedAttrs: [''],
-                pasteDeniedTags: [''],
-                pastePlain: false,
-                toolbarSticky: false,
-                toolbarButtons: buttons,
-                toolbarButtonsMD: buttons,
-                toolbarButtonsSM: buttons,
-                toolbarButtonsXS: buttons
-            })
-        }
+        angularRegistered.froalaConfig = registerFroalaConfig(angular.module('stratusApp'))
 
         // Services
         forEach(Stratus.Services, (service: any) => {
@@ -2839,6 +2936,14 @@ Stratus.Loaders.Angular = function AngularLoader() {
             angular.module('stratusApp').controller(name, controller)
         })
 
+        angularRegistered.booted = true
+        angularRegistered.modules = union(Object.keys(Stratus.Modules), container.module)
+        angularRegistered.services = Object.keys(Stratus.Services)
+        angularRegistered.components = Object.keys(Stratus.Components)
+        angularRegistered.directives = Object.keys(Stratus.Directives)
+        angularRegistered.filters = Object.keys(Stratus.Filters)
+        angularRegistered.controllers = Object.keys(Stratus.Controllers)
+
         // Load CSS
         // TODO: Move this reference to the stylesheets block above
         const css: any = container.stylesheet
@@ -2855,27 +2960,7 @@ Stratus.Loaders.Angular = function AngularLoader() {
             }
         }
         if (Stratus.Directives.Froala || Stratus.Select('[froala]').length) {
-            const froalaPath: any = boot.configuration.paths.froala.replace(/\/[^/]+\/?[^/]+\/?$/, '')
-            forEach([
-                    // FIXME this is sitetheory only
-                    `${Stratus.BaseUrl}sitetheorycore/css/sitetheory.codemirror.css`,
-                    `${Stratus.BaseUrl}${boot.configuration.paths.codemirror.replace(/\/([^/]+)\/?$/, '')}/codemirror.css`,
-                    `${Stratus.BaseUrl}${froalaPath}/css/froala_editor.min.css`,
-                    `${Stratus.BaseUrl}${froalaPath}/css/froala_style.min.css`,
-                    `${Stratus.BaseUrl}${froalaPath}/css/plugins/code_view.min.css`,
-                    `${Stratus.BaseUrl}${froalaPath}/css/plugins/draggable.min.css`,
-                    `${Stratus.BaseUrl}${froalaPath}/css/plugins/file.min.css`,
-                    `${Stratus.BaseUrl}${froalaPath}/css/plugins/fullscreen.min.css`,
-                    `${Stratus.BaseUrl}${froalaPath}/css/plugins/help.min.css`,
-                    `${Stratus.BaseUrl}${froalaPath}/css/plugins/image.min.css`,
-                    `${Stratus.BaseUrl}${froalaPath}/css/plugins/image_manager.min.css`,
-                    `${Stratus.BaseUrl}${froalaPath}/css/plugins/quick_insert.min.css`,
-                    `${Stratus.BaseUrl}${froalaPath}/css/plugins/special_characters.min.css`,
-                    `${Stratus.BaseUrl}${froalaPath}/css/plugins/table.min.css`,
-                    `${Stratus.BaseUrl}${froalaPath}/css/plugins/video.min.css`
-                ],
-                stylesheet => css.push(stylesheet)
-            )
+            forEach(froalaStylesheets(), (stylesheet: string) => css.push(stylesheet))
         }
 
         // FIXME: What is above this line is not great
@@ -2898,6 +2983,76 @@ Stratus.Loaders.Angular = function AngularLoader() {
         }
     })
 }
+
+// Angular Element Loader
+// ----------------------
+
+// Load and compile Stratus elements inserted after the AngularJS app has booted, so heavy features (for example the
+// live editor drawer) can load on demand instead of on every page. The element is scanned like the document at boot;
+// new requirements are loaded, everything they add (Stratus modules, services, components, directives, filters,
+// controllers) is registered on a new AngularJS module loaded into the running app, then the element is compiled.
+// Resolves with the element's scope. Elements inserted before boot need no call: the boot scan finds them.
+Stratus.Loaders.AngularElement = (element: Element): Promise<any> => new Promise((resolve: any, reject: any) => {
+    if (!element) {
+        reject(new Error('Stratus.Loaders.AngularElement() requires an element.'))
+        return
+    }
+    if (!angularRegistered.booted) {
+        reject(new Error('Stratus.Loaders.AngularElement() was called before the AngularJS app booted.'))
+        return
+    }
+    const container: any = angularRequirements(element, false)
+    const froalaLoaded = !!Stratus.Directives.Froala
+    require(container.requirement, () => {
+        const appInjector: any = angular.element(document.documentElement).injector()
+        if (!appInjector) {
+            reject(new Error('Stratus.Loaders.AngularElement() could not find the AngularJS app injector.'))
+            return
+        }
+        const name = `stratusLazy${++angularRegistered.lazyCount}`
+        const modules = union(Object.keys(Stratus.Modules), container.module)
+        const lazyModule: any = angular.module(name, modules.filter((module: string) => !includes(angularRegistered.modules, module)))
+        const register = (registry: any, registered: string, add: (value: any, key: string) => void) => {
+            forEach(registry, (value: any, key: string) => {
+                if (includes(angularRegistered[registered], key)) {
+                    return
+                }
+                add(value, key)
+                angularRegistered[registered].push(key)
+            })
+        }
+        register(Stratus.Services, 'services', (service: any) => lazyModule.config(service))
+        register(Stratus.Components, 'components',
+            (component: any, key: string) => lazyModule.component('stratus' + ucfirst(key), component))
+        register(Stratus.Directives, 'directives',
+            (directive: any, key: string) => lazyModule.directive('stratus' + ucfirst(key), directive))
+        register(Stratus.Filters, 'filters', (filterLogic: any, key: string) => lazyModule.filter(lcfirst(key), filterLogic))
+        register(Stratus.Controllers, 'controllers', (controller: any, key: string) => lazyModule.controller(key, controller))
+        angularRegistered.modules = union(angularRegistered.modules, modules)
+        if (!angularRegistered.froalaConfig) {
+            angularRegistered.froalaConfig = registerFroalaConfig(lazyModule)
+        }
+
+        const css: string[] = container.stylesheet.slice()
+        if (!froalaLoaded && Stratus.Directives.Froala) {
+            forEach(froalaStylesheets(), (stylesheet: string) => css.push(stylesheet))
+        }
+        Promise.all(css.map((url: string) => Stratus.Internals.CssLoader(url)))
+            .then(() => {
+                appInjector.loadNewModules([name])
+                const target: any = angular.element(element)
+                const scope: any = target.scope() || appInjector.get('$rootScope')
+                appInjector.get('$compile')(target)(scope)
+                scope.$applyAsync()
+                // Angular (2+) elements inside the subtree boot through the same request as page load.
+                if (Stratus.Internals.RequestAngularBoot) {
+                    Stratus.Internals.RequestAngularBoot()
+                }
+                resolve(target.scope() || scope)
+            })
+            .catch(reject)
+    }, reject)
+})
 
 // Instance Clean
 // --------------
@@ -3179,6 +3334,9 @@ Stratus.DOM.complete(() => {
         ])
         return true
     }
+
+    // Late-inserted subtrees (Stratus.Loaders.AngularElement) ask for the same boot.
+    Stratus.Internals.RequestAngularBoot = requestAngularBoot
 
     // Load Angular 12+ only when Angular component tags are present. AngularJS admin views may remove
     // ng-if sections during model loading, so watch briefly for those tags to be restored.

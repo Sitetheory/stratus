@@ -316,9 +316,10 @@ export function patch(newData: LooseObject, priorData: LooseObject, ignoreKeys: 
                     if (v === priorEl) {
                         return
                     }
-                    // NOTE: if they are strings and they don't equal then it's a change set
-                    // patch() will check if it's a string and compare and return the changed data
-                    if (size(patch(v, priorEl, ignoreKeys))) {
+                    // Unequal primitives are changes even when patch(number, number)
+                    // returns null. Keep recursive comparison for objects so ignored
+                    // fields still do not dirty an otherwise unchanged association.
+                    if (!isObject(v) || !isObject(priorEl) || size(patch(v, priorEl, ignoreKeys))) {
                         // This shows only the changed cell, which would be more efficient if Sitetheory allowed persistence of array keys
                         // tree[`${acc}[${k}]`] = v
                         // Store entire array in patch and break from forEach to preserve other elements

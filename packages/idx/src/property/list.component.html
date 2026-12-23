@@ -1,5 +1,5 @@
 <div id="{{elementId}}" class="property-list property-list-default" data-ng-cloak>
-    <md-progress-linear data-ng-if="!initialized" md-mode="indeterminate"></md-progress-linear>
+    <md-progress-linear aria-label="Loading Properties" data-ng-if="!initialized" md-mode="indeterminate"></md-progress-linear>
     <section class="property-list-skeleton-section"
              data-ng-show="!initialized || collection.pending"
              aria-hidden="true">
@@ -60,7 +60,7 @@
             </div>
         </div>
 
-        <md-progress-linear data-ng-show="collection.pending" md-mode="indeterminate"></md-progress-linear>
+        <md-progress-linear aria-label="Loading Properties" data-ng-show="collection.pending" md-mode="indeterminate"></md-progress-linear>
         <div data-ng-show="collection.completed && !collection.pending && collection.models.length === 0" class="no-results">
             We didn't find any properties that fit your criteria.<span> You might want to try a broader search.</span>
             <div
