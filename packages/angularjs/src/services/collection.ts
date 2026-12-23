@@ -123,6 +123,7 @@ export class Collection<T = LooseObject> extends EventManager {
     pending = false
     error = false
     completed = false
+    syncCount = 0
 
     // Action Flags
     filtering = false
@@ -298,10 +299,23 @@ export class Collection<T = LooseObject> extends EventManager {
         }
     }
 
+    // Without these flags, a page cannot tell a failed request from a slow one
+    failRequest(requestId: number, error: any) {
+        // A newer request owns the flags, and a finished one keeps its result when a listener throws
+        if (requestId === this.syncCount && this.pending) {
+            this.error = true
+            this.pending = false
+        }
+        this.throttleTrigger('change')
+        this.trigger('error', error)
+    }
+
     // TODO: Abstract this deeper
     sync(action?: string, data?: LooseObject, options?: CollectionSyncOptions) {
         // XHR Flags
         this.pending = true
+        this.error = false
+        const requestId = ++this.syncCount
 
         return new Promise(async (resolve: any, reject: any) => {
             action = action || 'GET'
@@ -493,8 +507,7 @@ export class Collection<T = LooseObject> extends EventManager {
                         xhrPromise.then((response: LooseObject | Array<LooseObject> | string) => handler(response, retryXhr))
                             .catch((error: any) => {
                                 console.error(`XHR: ${request.method} ${request.url}`)
-                                this.throttleTrigger('change')
-                                this.trigger('error', error)
+                                this.failRequest(requestId, error)
                                 reject(error)
                             })
                     })
@@ -510,8 +523,7 @@ export class Collection<T = LooseObject> extends EventManager {
                 .catch((error: any) => {
                     // (/(.*)\sReceived/i).exec(error.message)[1]
                     console.error(`XHR: ${request.method} ${request.url}`)
-                    this.throttleTrigger('change')
-                    this.trigger('error', error)
+                    this.failRequest(requestId, error)
                     reject(error)
                     return
                 })
