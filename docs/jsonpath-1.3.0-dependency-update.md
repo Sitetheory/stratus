@@ -1,5 +1,13 @@
 <!-- markdownlint-configure-file
-{"MD043":{"headings":["# JSONPath Development Dependency Update","## Server Deployment Setup","## Follow-Up Workspace Setup And Testing"]}}
+{
+  "MD043": {
+    "headings": [
+      "# JSONPath Development Dependency Update",
+      "## Server Deployment Setup",
+      "## Follow-Up Workspace Setup And Testing"
+    ]
+  }
+}
 -->
 
 # JSONPath Development Dependency Update
