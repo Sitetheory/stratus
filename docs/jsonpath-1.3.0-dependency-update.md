@@ -1,3 +1,7 @@
+<!-- markdownlint-configure-file
+{"MD043":{"headings":["# JSONPath Development Dependency Update","## Server Deployment Setup","## Follow-Up Workspace Setup And Testing"]}}
+-->
+
 # JSONPath Development Dependency Update
 
 Owner: Version Deployment chat, Stratus PR #910, targeting `master`.
